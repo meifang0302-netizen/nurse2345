@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>極限聯想倒數挑戰 - 肺結核衛教專題版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+                
+        :root {
+            --primary-cyan: #22d3ee;
+            --urgent-red: #f43f5e;
+            --heal-green: #34d399;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            overflow: hidden;
+            height: 100dvh;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        .timer-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .timer-path {
+            fill: none;
+            stroke: var(--primary-cyan);
+            stroke-width: 12;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 8px #0891b2);
+            transition: stroke-dashoffset 0.1s linear, stroke 0.3s ease, filter 0.3s ease;
+        }
+
+        .urgent .timer-path {
+            stroke: var(--urgent-red);
+            filter: drop-shadow(0 0 15px #e11d48);
+            animation: pulse-border 0.5s infinite alternate;
+        }
+
+        @keyframes pulse-border {
+            from { opacity: 1; stroke-width: 12; }
+            to { opacity: 0.8; stroke-width: 16; }
+        }
+
+        .urgent #timer-text {
+            animation: pulse-text 0.5s infinite alternate;
+        }
+
+        @keyframes pulse-text {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        .question-box {
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .shake {
+            animation: shake-anim 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake-anim {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+
+        input[type=range] { accent-color: var(--primary-cyan); }
+        .no-select { user-select: none; -webkit-user-select: none; }
+        
+        /* 針對較長中文詞彙的響應式字型縮放 */
+        .long-text { font-size: clamp(2.2rem, 8vw, 5rem) !important; text-align: center; line-height: 1.2; }
+        .normal-text { font-size: clamp(3.5rem, 12vw, 7.5rem) !important; text-align: center; line-height: 1.1; }
+
+        .designer-tag {
+            position: fixed;
+            bottom: 8px;
+            right: 12px;
+            font-size: 10px;
+            color: rgba(148, 163, 184, 0.5);
+            z-index: 100;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+    <div id="youtube-player" style="position: absolute; left: -9999px;"></div>
+
+    <div id="setup-screen" class="w-[92%] max-w-2xl bg-slate-900 p-6 rounded-[2rem] shadow-2xl z-50 border border-slate-700 max-h-[95vh] overflow-y-auto relative">
+        <div class="text-center mb-6">
+            <span class="px-3 py-1 bg-cyan-500/10 text-cyan-400 text-xs font-bold rounded-full border border-cyan-500/20">健康衛教特別版</span>
+            <h1 class="text-3xl md:text-4xl font-black mt-2 bg-gradient-to-br from-cyan-300 via-teal-200 to-blue-500 bg-clip-text text-transparent">極限聯想挑戰</h1>
+        </div>
+        
+        <div class="space-y-5">
+            <!-- 快速主題切換面板 -->
+            <div class="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800">
+                <span class="block text-xs font-bold mb-2 text-slate-400 uppercase tracking-widest">快速載入專題題庫</span>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="loadPreset('tb')" class="py-2.5 px-3 rounded-xl bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/60 border border-cyan-500/30 font-black text-xs md:text-sm transition-all flex items-center justify-center gap-1.5">
+                        🧬 肺結核衛教專題
+                    </button>
+                    <button type="button" onclick="loadPreset('general')" class="py-2.5 px-3 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-600 font-bold text-xs md:text-sm transition-all flex items-center justify-center gap-1.5">
+                        💡 經典生活認知題
+                    </button>
+                </div>
+            </div>
+
+            <!-- 題目輸入區 -->
+            <div>
+                <label class="block text-xs font-bold mb-2 text-slate-400 uppercase tracking-widest">挑戰題目列表 (一列一題)</label>
+                <textarea id="question-input" rows="6" class="w-full bg-slate-950 border border-slate-700 rounded-2xl p-4 text-base focus:ring-2 focus:ring-cyan-500 outline-none transition-all text-white font-medium" placeholder="請輸入題目..."></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-800/40 p-4 rounded-2xl">
+                    <label class="block text-xs font-bold mb-3 text-slate-400">挑戰時限</label>
+                    <div class="flex gap-2 mb-3">
+                        <button type="button" onclick="setDuration(10)" class="duration-btn flex-1 py-2 rounded-xl bg-slate-700 hover:bg-cyan-600 transition-colors font-bold text-sm" data-sec="10">10秒</button>
+                        <button type="button" onclick="setDuration(15)" class="duration-btn flex-1 py-2 rounded-xl bg-slate-700 hover:bg-cyan-600 transition-colors font-bold text-sm" data-sec="15">15秒</button>
+                        <button type="button" onclick="setDuration(20)" class="duration-btn flex-1 py-2 rounded-xl bg-slate-700 hover:bg-cyan-600 transition-colors font-bold text-sm" data-sec="20">20秒</button>
+                    </div>
+                    <input type="number" id="custom-sec" placeholder="自訂秒數" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-center text-sm focus:ring-2 focus:ring-cyan-500 outline-none text-white">
+                </div>
+
+                <div class="bg-slate-800/40 p-4 rounded-2xl">
+                    <label class="block text-xs font-bold mb-3 text-slate-400">聯想目標數量</label>
+                    <select id="target-mode" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 mb-3 text-sm outline-none text-white" onchange="toggleTargetUI()">
+                        <option value="range">隨機範圍</option>
+                        <option value="fixed">固定數量</option>
+                    </select>
+                    <div id="range-ui" class="flex items-center gap-2">
+                        <input type="number" id="target-min" value="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-center text-sm text-white">
+                        <span class="text-slate-500">~</span>
+                        <input type="number" id="target-max" value="5" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-center text-sm text-white">
+                    </div>
+                    <div id="fixed-ui" class="hidden">
+                        <input type="number" id="target-fixed" value="5" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-center text-sm text-white">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div class="bg-slate-800/40 p-4 rounded-2xl space-y-3">
+                    <label class="block text-xs font-bold text-slate-400">出題邏輯</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-900/50 p-2 rounded-lg text-xs">
+                            <input type="radio" name="order" value="random" checked class="accent-cyan-400"> 隨機出題
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-900/50 p-2 rounded-lg text-xs">
+                            <input type="radio" name="order" value="sequential" class="accent-cyan-400"> 順序出題
+                        </label>
+                    </div>
+                    <label class="flex items-center gap-2 cursor-pointer pt-1 text-xs">
+                        <input type="checkbox" id="repeat-toggle" class="w-4 h-4 accent-cyan-400"> 題目可重複出現
+                    </label>
+                </div>
+                <div class="bg-slate-800/40 p-4 rounded-2xl space-y-3">
+                    <label class="block text-xs font-bold text-slate-400">音量設定</label>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400 w-12">背景音樂</span>
+                            <input type="range" id="bgm-volume" min="0" max="100" value="35" class="flex-1 h-1.5 rounded-lg">
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400 w-12">倒數音效</span>
+                            <input type="range" id="sfx-volume" min="0" max="100" value="80" class="flex-1 h-1.5 rounded-lg">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 開始按鈕 -->
+            <button type="button" onclick="startGame()" class="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 rounded-2xl text-xl font-black shadow-xl transition-all transform active:scale-95">
+                開始衛教挑戰
+            </button>
+        </div>
+        <div class="designer-tag">設計者：愛迪樂 鍾孟修 職能治療師</div>
+    </div>
+
+    <div id="game-screen" class="hidden w-full h-full flex flex-col items-center justify-between p-2 md:p-6 relative no-select">
+        
+        <!-- 頂部導覽資訊列 -->
+        <div class="w-full flex justify-between items-center z-10 px-2 sm:px-4 mt-2 sm:mt-0">
+            <button type="button" onclick="backToSetup()" class="text-slate-400 hover:text-white flex items-center gap-2 bg-slate-800/60 px-3 py-1.5 rounded-xl text-[10px] border border-white/5 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                <span>返回設定</span>
+            </button>
+            
+            <div class="flex flex-col items-center">
+                <div class="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none mb-1">進度</div>
+                <div class="text-cyan-400 font-black tabular-nums text-sm" id="q-progress">1 / 1</div>
+            </div>
+
+            <div class="flex flex-col items-end">
+                <div class="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none mb-1">剩餘時間</div>
+                <div class="text-2xl md:text-4xl font-black text-cyan-400 tabular-nums" id="timer-text">10.0s</div>
+            </div>
+        </div>
+
+        <div id="main-container" class="relative w-full max-w-5xl flex-1 flex items-center justify-center rounded-[2.5rem] md:rounded-[4rem] overflow-hidden my-1 sm:my-3">
+            <svg class="timer-svg" id="svg-element">
+                <path id="timer-path" class="timer-path"></path>
+            </svg>
+            
+            <div class="question-box w-full h-full flex flex-col items-center justify-center p-4 sm:p-8">
+                <!-- 題目顯示區 -->
+                <div id="question-display" class="font-black text-white drop-shadow-2xl mb-6 normal-text">
+                    準備
+                </div>
+                <!-- 目標聯想數量標示 -->
+                <div id="target-area" class="flex items-baseline gap-4 text-yellow-400">
+                    <span class="text-xl sm:text-3xl font-bold tracking-tight">聯想目標數量</span>
+                    <span id="target-num" class="text-5xl sm:text-7xl md:text-8xl font-black leading-none">5</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full max-w-xl grid grid-cols-2 gap-3 z-10 mb-3 px-2">
+            <button id="start-btn" type="button" onclick="startTimer()" class="col-span-2 py-3 md:py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl text-2xl md:text-3xl font-black shadow-xl transition-all active:scale-95">
+                開始挑戰
+            </button>
+            <button id="finish-btn" type="button" onclick="finishTimer(true)" class="hidden col-span-2 py-3 md:py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-2xl text-2xl md:text-3xl font-black shadow-xl transition-all active:scale-95">
+                我完成了！
+            </button>
+            <button id="next-btn" type="button" onclick="nextQuestion()" class="hidden col-span-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-lg font-bold shadow-lg transition-all active:scale-95">
+                下一題
+            </button>
+            <button id="reset-btn" type="button" onclick="resetCurrent()" class="hidden col-span-1 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-lg font-bold shadow-lg transition-all active:scale-95">
+                重新挑戰
+            </button>
+        </div>
+        <div class="designer-tag">設計者：愛迪樂 鍾孟修 職能治療師</div>
+    </div>
+
+    <audio id="sound-tick" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" preload="auto"></audio>
+    <audio id="sound-fail" src="https://assets.mixkit.co/active_storage/sfx/2573/2573-preview.mp3" preload="auto"></audio>
+    <audio id="sound-success" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3" preload="auto"></audio>
+
+    <script>
+        // 定義主題預設資料
+        const PRESETS = {
+            tb: `肺結核常見的身體症狀\n預防飛沫與空氣傳播的好方法\n增強身體免疫力的好習慣\n對肺部保養有益的健康食物\n肺結核的醫學篩檢與檢查方式\n保護他人的咳嗽衛生禮儀\n肺結核藥物治療的配合守則\n適合提升心肺功能的溫和運動\n減少居家病菌傳播的實用物品\n關懷與鼓勵結核病友的溫暖話語\n肺結核容易好發的高風險族群\n健康肺部應盡量避免的危害物質\n前往胸腔科檢查時會見到的醫護專業\n肺結核治療期間的營養補充食品\n可以免費諮詢肺部健康的官方管道\n保持室內空氣流通與清新的妙招\n七分篩檢法自我檢測的評分項目\n保護喉嚨及減緩咳嗽的日常妙計`,
+            
+            general: `水果名稱\n常見動物\n交通工具\n世界國家\n球類運動\n超商美食\n電影類型\n樂器名稱\n台灣城市\n超級英雄\n早餐餐點\n連鎖品牌\n文具用品\n家用電器\n卡通人物\n身體部位\n學校科目\n常見飲料\n花卉名稱\n職場專業`
+        };
+
+        let duration = 10;
+        let originalQuestions = [];
+        let pool = []; 
+        let currentIdx = -1;
+        let timerInterval = null;
+        let timeLeft = 10;
+        let isRunning = false;
+        let currentTargetNum = 5;
+        let lastIntSecond = -1;
+        let player; 
+
+        // 載入 YouTube Iframe API 用於背景背景音效
+        const tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('youtube-player', {
+                height: '0',
+                width: '0',
+                videoId: 'MVfMMdTOa-o', 
+                playerVars: { 'autoplay': 0, 'controls': 0, 'loop': 1, 'playlist': 'MVfMMdTOa-o' },
+                events: {
+                    'onReady': () => updateBgmVolume()
+                }
+            });
+        }
+
+        // 抓取頁面主要元件
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const questionInput = document.getElementById('question-input');
+        const questionDisplay = document.getElementById('question-display');
+        const timerText = document.getElementById('timer-text');
+        const timerPath = document.getElementById('timer-path');
+        const qProgress = document.getElementById('q-progress');
+        const mainContainer = document.getElementById('main-container');
+        const startBtn = document.getElementById('start-btn');
+        const finishBtn = document.getElementById('finish-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const bgmVolumeInput = document.getElementById('bgm-volume');
+        const sfxVolumeInput = document.getElementById('sfx-volume');
+        const targetNumSpan = document.getElementById('target-num');
+
+        // 初始化預設值為肺結核專題
+        function loadPreset(key) {
+            if (PRESETS[key]) {
+                questionInput.value = PRESETS[key];
+            }
+        }
+        loadPreset('tb'); // 預設開啟肺結核主題
+
+        bgmVolumeInput.addEventListener('input', updateBgmVolume);
+        
+        function updateBgmVolume() {
+            if (player && player.setVolume) player.setVolume(bgmVolumeInput.value);
+        }
+
+        function toggleTargetUI() {
+            const mode = document.getElementById('target-mode').value;
+            document.getElementById('fixed-ui').classList.toggle('hidden', mode !== 'fixed');
+            document.getElementById('range-ui').classList.toggle('hidden', mode === 'fixed');
+        }
+
+        function updatePath() {
+            const w = mainContainer.offsetWidth;
+            const h = mainContainer.offsetHeight;
+            const r = window.innerWidth < 640 ? 32 : 56; 
+            const sw = 12; 
+            const offset = sw / 2 + 2;
+
+            const d = `
+                M ${offset + r},${offset}
+                L ${w - offset - r},${offset}
+                A ${r},${r} 0 0 1 ${w - offset},${offset + r}
+                L ${w - offset},${h - offset - r}
+                A ${r},${r} 0 0 1 ${w - offset - r},${h - offset}
+                L ${offset + r},${h - offset}
+                A ${r},${r} 0 0 1 ${offset},${h - offset - r}
+                L ${offset},${offset + r}
+                A ${r},${r} 0 0 1 ${offset + r},${offset}
+                Z
+            `;
+            timerPath.setAttribute('d', d);
+            const length = timerPath.getTotalLength();
+            timerPath.style.strokeDasharray = length;
+            timerPath.style.strokeDashoffset = 0;
+            return length;
+        }
+
+        function setDuration(sec) {
+            duration = parseFloat(sec) || 10;
+            timeLeft = duration;
+            timerText.innerText = timeLeft.toFixed(1) + 's';
+            document.querySelectorAll('.duration-btn').forEach(btn => {
+                btn.classList.toggle('bg-cyan-600', parseFloat(btn.dataset.sec) === duration);
+            });
+        }
+
+        function startGame() {
+            const input = questionInput.value.trim();
+            if (!input) return;
+            originalQuestions = input.split('\n').filter(q => q.trim() !== "");
+            initPool();
+            setupScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            nextQuestion();
+        }
+
+        function initPool() {
+            const isRandom = document.querySelector('input[name="order"]:checked').value === 'random';
+            pool = Array.from({length: originalQuestions.length}, (_, i) => i);
+            if (isRandom) {
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+            }
+        }
+
+        function nextQuestion() {
+            const canRepeat = document.getElementById('repeat-toggle').checked;
+            if (pool.length === 0) initPool();
+            const qIdx = pool.shift();
+            currentIdx = qIdx;
+            if (canRepeat) {
+                const pos = Math.floor(Math.random() * (pool.length + 1));
+                pool.splice(pos, 0, qIdx);
+            }
+            resetCurrent();
+        }
+
+        function resetCurrent() {
+            clearInterval(timerInterval);
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            isRunning = false;
+            timeLeft = duration;
+            lastIntSecond = -1;
+            mainContainer.classList.remove('time-up', 'shake', 'urgent');
+            
+            const qText = originalQuestions[currentIdx];
+            questionDisplay.innerText = qText;
+            
+            // 根據中文字數動態微調字型，確保在大、小螢幕上均能完美呈現不爆版
+            if (qText.length > 6) {
+                questionDisplay.classList.add('long-text');
+                questionDisplay.classList.remove('normal-text');
+            } else {
+                questionDisplay.classList.add('normal-text');
+                questionDisplay.classList.remove('long-text');
+            }
+            
+            const total = originalQuestions.length;
+            const current = originalQuestions.indexOf(originalQuestions[currentIdx]) + 1;
+            qProgress.innerText = `${current} / ${total}`;
+            
+            const mode = document.getElementById('target-mode').value;
+            if (mode === 'range') {
+                const min = parseInt(document.getElementById('target-min').value) || 3;
+                const max = parseInt(document.getElementById('target-max').value) || 5;
+                currentTargetNum = Math.floor(Math.random() * (max - min + 1)) + min;
+            } else {
+                currentTargetNum = parseInt(document.getElementById('target-fixed').value) || 5;
+            }
+            targetNumSpan.innerText = currentTargetNum;
+
+            startBtn.classList.remove('hidden');
+            finishBtn.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            resetBtn.classList.add('hidden');
+            
+            timerText.innerText = timeLeft.toFixed(1) + 's';
+            timerText.classList.remove('text-rose-500');
+            timerText.classList.add('text-cyan-400');
+
+            updatePath();
+            timerPath.style.transition = 'none';
+            timerPath.style.strokeDashoffset = 0;
+            if(player && player.pauseVideo) player.pauseVideo();
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            startBtn.classList.add('hidden');
+            finishBtn.classList.remove('hidden');
+            
+            if(player && player.playVideo) {
+                player.seekTo(0);
+                player.playVideo();
+            }
+
+            const length = updatePath();
+            timerPath.style.transition = `stroke-dashoffset ${duration}s linear`;
+            timerPath.style.strokeDashoffset = length;
+
+            const startTime = Date.now();
+            const endTime = startTime + (duration * 1000);
+
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                const diff = endTime - now;
+                
+                if (diff <= 0) {
+                    finishTimer(false);
+                } else {
+                    timeLeft = diff / 1000;
+                    timerText.innerText = timeLeft.toFixed(1) + 's';
+                    const secInt = Math.ceil(timeLeft);
+
+                    // 最後 5 秒進入緊急紅色警報狀態與中文語音導讀
+                    if (timeLeft <= 5.0) {
+                        mainContainer.classList.add('urgent');
+                        timerText.classList.add('text-rose-500');
+                        timerText.classList.remove('text-cyan-400');
+                        if (secInt !== lastIntSecond) {
+                            speakNumber(secInt);
+                            lastIntSecond = secInt;
+                        }
+                    } else {
+                        if (secInt !== lastIntSecond) {
+                            playSound('tick');
+                            lastIntSecond = secInt;
+                        }
+                    }
+                }
+            }, 50);
+        }
+
+        function speakNumber(num) {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(num.toString());
+            utterance.lang = 'zh-TW';
+            utterance.rate = 1.6;
+            utterance.volume = sfxVolumeInput.value / 100;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function finishTimer(isEarly) {
+            clearInterval(timerInterval);
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            isRunning = false;
+            finishBtn.classList.add('hidden');
+            nextBtn.classList.remove('hidden');
+            resetBtn.classList.remove('hidden');
+            mainContainer.classList.remove('urgent');
+            
+            if (isEarly) {
+                const length = timerPath.getTotalLength();
+                timerPath.style.transition = 'stroke-dashoffset 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                timerPath.style.strokeDashoffset = length;
+                playSound('success');
+            } else {
+                timeLeft = 0;
+                timerText.innerText = '0.0s';
+                mainContainer.classList.add('time-up', 'shake');
+                playSound('fail');
+            }
+            if(player && player.pauseVideo) player.pauseVideo();
+        }
+
+        function backToSetup() {
+            clearInterval(timerInterval);
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            isRunning = false;
+            if(player && player.pauseVideo) player.pauseVideo();
+            gameScreen.classList.add('hidden');
+            setupScreen.classList.remove('hidden');
+        }
+
+        function playSound(type) {
+            const sound = document.getElementById(`sound-${type}`);
+            if (sound) {
+                sound.volume = sfxVolumeInput.value / 100;
+                sound.currentTime = 0;
+                sound.play().catch(e => {});
+            }
+        }
+
+        // 綁定鍵盤快捷鍵（空白鍵：開始/完成/下一題；R 鍵：重來）
+        window.addEventListener('keydown', (e) => {
+            if (gameScreen.classList.contains('hidden')) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (!isRunning && !startBtn.classList.contains('hidden')) startTimer();
+                else if (isRunning && !finishBtn.classList.contains('hidden')) finishTimer(true);
+                else if (!isRunning && !nextBtn.classList.contains('hidden')) nextQuestion();
+            }
+            if (e.code === 'KeyR') resetCurrent();
+        });
+
+        window.addEventListener('resize', () => {
+            if (!gameScreen.classList.contains('hidden')) {
+                updatePath();
+                if (!isRunning) timerPath.style.strokeDashoffset = 0;
+            }
+        });
+
+        // 預設時限設定
+        setDuration(10);
+    </script>
+</body>
+</html>
